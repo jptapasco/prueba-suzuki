@@ -1,5 +1,7 @@
 const API_URL = '/api/solicitudes';
 
+const formulario = document.getElementById('formulario-solicitud');
+const botonRegistrar = document.getElementById('boton-registrar');
 const filtroEstado = document.getElementById('filtro-estado');
 const cuerpoTabla = document.getElementById('cuerpo-tabla');
 const mensaje = document.getElementById('mensaje');
@@ -31,6 +33,22 @@ function mostrarMensaje(texto, tipo) {
     mensaje.textContent = texto;
     mensaje.className = `mensaje mensaje-${tipo}`;
     mensaje.hidden = false;
+}
+
+function limpiarErrores() {
+    document.querySelectorAll('[data-error]').forEach((elemento) => {
+        elemento.textContent = '';
+    });
+}
+
+function mostrarErroresDeCampos(errores) {
+    Object.entries(errores).forEach(([campo, mensajes]) => {
+        const elemento = document.querySelector(`[data-error="${campo}"]`);
+
+        if (elemento) {
+            elemento.textContent = mensajes[0];
+        }
+    });
 }
 
 function crearCelda(contenido) {
@@ -109,6 +127,60 @@ async function cargarSolicitudes() {
     }
 }
 
+async function registrarSolicitud(evento) {
+    evento.preventDefault();
+    limpiarErrores();
+    botonRegistrar.disabled = true;
+
+    const datos = Object.fromEntries(new FormData(formulario));
+
+    try {
+        const solicitud = await peticion(API_URL, {
+            method: 'POST',
+            body: JSON.stringify(datos),
+        });
+
+        formulario.reset();
+        mostrarMensaje(`Solicitud #${solicitud.id} registrada correctamente.`, 'exito');
+        await cargarSolicitudes();
+    } catch (error) {
+        if (error.estado === 422) {
+            mostrarErroresDeCampos(error.errores);
+            mostrarMensaje('Revise los campos marcados.', 'error');
+            return;
+        }
+
+        mostrarMensaje(error.message, 'error');
+    } finally {
+        botonRegistrar.disabled = false;
+    }
+}
+
+async function cambiarEstado(evento) {
+    const boton = evento.target.closest('button[data-id]');
+
+    if (!boton) {
+        return;
+    }
+
+    boton.disabled = true;
+
+    try {
+        const solicitud = await peticion(`${API_URL}/${boton.dataset.id}/estado`, {
+            method: 'PATCH',
+            body: JSON.stringify({ estado: boton.dataset.estado }),
+        });
+
+        mostrarMensaje(`Solicitud #${solicitud.id} actualizada a "${solicitud.estado}".`, 'exito');
+    } catch (error) {
+        mostrarMensaje(error.message, 'error');
+    } finally {
+        await cargarSolicitudes();
+    }
+}
+
+formulario.addEventListener('submit', registrarSolicitud);
 filtroEstado.addEventListener('change', cargarSolicitudes);
+cuerpoTabla.addEventListener('click', cambiarEstado);
 
 cargarSolicitudes();
