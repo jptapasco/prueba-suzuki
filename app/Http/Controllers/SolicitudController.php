@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Http\Requests\StoreSolicitudRequest;
+use App\Http\Requests\CambiarEstadoSolicitudRequest;
 
 class SolicitudController extends Controller
 {
@@ -35,5 +36,32 @@ class SolicitudController extends Controller
         $solicitud = Solicitud::create($request->validated());
 
         return response()->json($solicitud, 201);
+    }
+
+    public function cambiarEstado(CambiarEstadoSolicitudRequest $request, Solicitud $solicitud): JsonResponse
+    {
+        $estadoActual = $solicitud->estado;
+        $estadoNuevo = $request->enum('estado', EstadoSolicitud::class);
+
+        if (! $estadoActual->puedeCambiarA($estadoNuevo)) {
+            $mensaje = $estadoActual->siguiente() === null
+                ? "La solicitud está {$estadoActual->value} y no admite cambios de estado."
+                : "No se permite cambiar de '{$estadoActual->value}' a '{$estadoNuevo->value}'. Solo puede pasar a '{$estadoActual->siguiente()->value}'.";
+
+            return response()->json(['message' => $mensaje], 409);
+        }
+
+        $actualizadas = Solicitud::query()
+            ->whereKey($solicitud->getKey())
+            ->where('estado', $estadoActual)
+            ->update(['estado' => $estadoNuevo]);
+
+        if ($actualizadas === 0) {
+            return response()->json([
+                'message' => 'La solicitud fue modificada por otro usuario. Consulte su estado actual e intente de nuevo.',
+            ], 409);
+        }
+
+        return response()->json($solicitud->refresh());
     }
 }
