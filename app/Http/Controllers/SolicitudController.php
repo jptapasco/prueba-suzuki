@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Http\Requests\StoreSolicitudRequest;
 
 class SolicitudController extends Controller
 {
@@ -21,11 +22,18 @@ class SolicitudController extends Controller
         $solicitudes = Solicitud::query()
             ->when(
                 $filtros['estado'] ?? null,
-                fn (Builder $consulta, string $estado) => $consulta->where('estado', $estado)
+                fn(Builder $consulta, string $estado) => $consulta->where('estado', $estado)
             )
             ->latest('fecha_creacion')
             ->get();
 
         return response()->json($solicitudes);
+    }
+
+    public function store(StoreSolicitudRequest $request): JsonResponse
+    {
+        $solicitud = Solicitud::create($request->validated());
+
+        return response()->json($solicitud, 201);
     }
 }
