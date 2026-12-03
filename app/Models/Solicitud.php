@@ -6,6 +6,7 @@ use App\Enums\Categoria;
 use App\Enums\EstadoSolicitud;
 use App\Enums\Prioridad;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 
 class Solicitud extends Model
 {
@@ -20,6 +21,8 @@ class Solicitud extends Model
         'estado' => EstadoSolicitud::Abierta->value,
     ];
 
+    protected $appends = ['estado_siguiente'];
+
     protected function casts(): array
     {
         return [
@@ -29,5 +32,10 @@ class Solicitud extends Model
             'fecha_creacion' => 'datetime',
             'fecha_actualizacion' => 'datetime',
         ];
+    }
+
+    protected function estadoSiguiente(): Attribute
+    {
+        return Attribute::get(fn() => $this->estado->siguiente()?->value);
     }
 }
